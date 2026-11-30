@@ -310,22 +310,24 @@ primary defense; this is a belt-and-suspenders check, not a replacement for it.
 ## DirectBilling IPNs
 
 DCB does not use the Online Payments `type` / `notification_id` / `data` envelope.
-Its payload contains `id`, `serviceId`, `status`, `values`, `returns`, optional `control`,
-`number_from`, `provider`, and `signature`. Route it to a separate parser and verifier;
+Its payload contains `id`, `service_id`, `status`, `values`, and `signature`, plus `returns`,
+`control`, `number_from`, and `provider` when they are set. `service_id` is a number for most
+services and a short string id for others; `number_from` and `provider` are numbers. Route it to a separate parser and verifier;
 do not pass it to `verifySimPaySignature` above.
 
 The DCB signature is lowercase SHA-256 of the following values joined with `|`, using
 the DirectBilling service's IPN key at the end:
 
 ```text
-id|serviceId|status|values.net|values.gross|values.partner|returns.complete|returns.failure|control if present|number_from|provider|DCB_IPN_KEY
+id|service_id|status|values.net|values.gross|values.partner|returns.complete|returns.failure|control|number_from|provider|DCB_IPN_KEY
 ```
 
-Use the documented field order. If `control` is absent, omit its position entirely;
-the text `control if present` above is a placeholder, not a literal signed value.
+Use the documented field order. Every field except `id`, `service_id`, `status`, and `values`
+is sent only when set; omit the position of each absent field entirely. Values are signed
+as PHP prints them, so a whole amount is `27`, not `27.0`, and `service_id` 26 is `26`.
 Preserve value representations and compare signatures in constant time.
 
-Check `serviceId`, `id`, and the expected order association and amount before business
+Check `service_id`, `id`, and the expected order association and amount before business
 updates. Only `transaction_db_payed` authorizes fulfillment; `transaction_db_confirmed`
 does not. Apply the same durable-acceptance and atomic fulfillment rules as above, but
 do not expect `notification_id`. Use the service, transaction, and business transition
