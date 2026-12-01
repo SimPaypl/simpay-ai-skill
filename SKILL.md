@@ -89,7 +89,7 @@ https://docs.simpay.pl/en/payment/methods.md:
 |---|---|
 | BLIK | `blik`, `blik-level0`, `blik-paylater`, `blik-recurrent` |
 | Deferred | `paypo`, `twisto`, `twisto-pay-in-3` |
-| PL bank transfer | `mbank`, `pko_bp`, `ing`, `pekao_sa`, `santander`, `alior`, `millennium`, `bnp`, `pocztowy`, `citi`, `agricole`, `nest`, `plus`, `velobank`, `bos`, `inteligo`, `spoldzielcze` |
+| PL bank transfer | `mbank`, `pko_bp`, `ing`, `pekao_sa`, `santander`, `alior`, `millennium`, `bnp`, `pocztowy`, `citi`, `agricole`, `nest`, `plus`, `velo`, `bos`, `inteligo`, `spoldzielcze` |
 | Other | `paypal`, `paysafecard`, `skrill` |
 | LATAM | `latam-pix`, `latam-boleto`, `latam-oxxo`, `latam-spei`, `latam-pse`, `latam-yape`, … (see methods page) |
 
