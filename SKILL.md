@@ -18,7 +18,8 @@ You need, from the SimPay Client Panel:
 - A `serviceId` (created per service/shop during registration, e.g. `e65c7519`)
 - An API key (**Account → API Keys** — can be scoped, e.g. payments-only / no refunds, and IP-restricted)
 - A private **IPN key** (separate from the API key — used only for webhook signature verification)
-- An IPN notification URL configured for the service
+- An IPN notification URL configured for the service (in the panel, or with the API: see
+  [Service settings and IPN test](#service-settings-and-ipn-test))
 
 Keep API and IPN keys on the backend, outside source control, browser bundles, URLs,
 and logs. Use separate configuration for each service and environment. Select the
@@ -154,6 +155,46 @@ creation attempts for the same local payment or refund request.
   cannot be identified reliably, keep it unresolved for reconciliation rather than
   retrying blindly. A refund that completed before a retry could allow a second refund.
 
+## Service settings and IPN test
+
+An API key with the right permissions can finish the setup without the panel. Creating the
+service itself stays in the panel.
+
+```
+GET   /payment/{serviceId}            # also returns test, test_only, ipn_url, ipn_version
+PATCH /payment/{serviceId}/settings   # permission: payment.services.settings
+POST  /payment/{serviceId}/ipn-test   # permission: payment.services.ipn_test
+```
+
+`PATCH .../settings` changes only the fields you send and returns the service:
+
+```json
+{ "ipn_url": "https://shop.example.com/simpay/ipn", "ipn_version": 2, "test": true }
+```
+
+- `ipn_url` must be a public `http(s)` address. Localhost, private IPs, internal names
+  and URLs with credentials fail with 422.
+- `ipn_version`: `2` is the current format described below. `1` is deprecated.
+- `test`: a service with `test_only: true` stays in test mode whatever you send. Ask the
+  merchant before switching a live service to `test: false`, because real payments start.
+- SimPay Flow submerchant services answer `409 FLOW_SETTINGS_NOT_SUPPORTED`.
+
+`POST .../ipn-test` sends an `ipn:test` event to `ipn_url` and waits for your endpoint
+(10 calls per minute):
+
+```json
+{ "success": true, "data": { "delivered": false, "ipn_url": "https://shop.example.com/simpay/ipn",
+  "error": "invalid_response", "http_status": 200,
+  "hint": "The IPN address answered without the body OK. Respond with HTTP 200 and the exact text OK." } }
+```
+
+- `delivered: true` means your endpoint answered HTTP 200 with the body `OK`.
+- `error` is `connection_error`, `timeout`, `invalid_response`, `http_error` or
+  `internal_error`. Follow `hint`, fix the endpoint, and call it again.
+- `409 IPN_URL_MISSING` or `409 IPN_VERSION_NOT_SUPPORTED`: set `ipn_url` or
+  `ipn_version: 2` with `PATCH .../settings` first.
+- `503 IPN_TEST_UNAVAILABLE`: SimPay could not send the test. Retry later.
+
 ## Online Payments IPN webhooks
 
 This section describes Online Payments IPN v2 only. DirectBilling uses a different
@@ -221,8 +262,8 @@ Payload envelope:
 
 Other event types (same envelope, different `data`): `subscription:status_changed`,
 `blik:alias_status_changed`, `transaction_blik_level0:code_status_changed`,
-`transaction_refund:status_changed`, `ipn:test` (send this to test your endpoint before going
-live).
+`transaction_refund:status_changed`, `ipn:test` (trigger it with
+`POST /payment/{serviceId}/ipn-test` to check your endpoint before going live).
 
 **Before fulfilling an order**, check both `status === "transaction_paid"` *and* that
 `amount.original_value` / `amount.original_currency` match what you charged — don't trust
@@ -418,6 +459,7 @@ Content-Type: application/json
 - [ ] Order fulfillment gated on `status === "transaction_paid"` + amount match, not just
       "an IPN arrived"
 - [ ] Service and transaction IDs match the stored order; browser redirects never mark it paid
+- [ ] `POST /payment/{serviceId}/ipn-test` returns `delivered: true`
 - [ ] Timed-out creation is reconciled before retry; `control` is not treated as idempotency
 - [ ] `ipn:test` notification received and handled correctly before switching off test mode
 - [ ] Refund flow tested (only works on production transactions, ≤30 days old)
